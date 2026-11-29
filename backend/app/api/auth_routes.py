@@ -28,6 +28,10 @@ def _generate_pkce_code_challenge(code_verifier: str) -> str:
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+# PKCE code challenge store for server-side verification
+# Maps state -> code_challenge for PKCE validation during callback
+pk_code_challenges: Dict[str, str] = {}
+
 class LoginRequest(BaseModel):
     provider: Optional[str] = "keycloak"
 
@@ -60,9 +64,10 @@ async def initiate_oidc_login(req: LoginRequest):
     code_verifier = _generate_pkce_code_verifier()
     code_challenge = _generate_pkce_code_challenge(code_verifier)
     
-    # Store PKCE code challenge in session for later validation
-    # We embed it in the login response so the client can store it,
-    # and we'll also store it server-side in the session
+    # Store PKCE code challenge server-side for later validation during callback
+    # The code_challenge is also embedded in the login response for client-side storage
+    # (RFC 7636), but we keep a server-side copy keyed by state for verification
+    pk_code_challenges[state] = code_challenge
     login_data = {
         "state": state,
         "nonce": nonce,
@@ -106,12 +111,18 @@ async def oidc_callback(exchange: TokenExchangeRequest, response: Response):
         # Compute expected challenge from submitted code_verifier
         expected_challenge = _compute_pkce_challenge(exchange.code_verifier)
         
-        # In a full server-side flow, we would compare this with the
-        # code challenge that was stored during the login initiation.
-        # For now, we accept the code_verifier if provided (the pattern
-        # is set up for future server-side storage comparison).
-        # TODO: Store code_challenge in session during login, compare here
-        pass
+        # Verify against stored code_challenge from login initiation
+        stored_challenge = pk_code_challenges.pop(exchange.state, None)
+        if stored_challenge is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid OIDC callback: no stored PKCE challenge for this state"
+            )
+        if expected_challenge != stored_challenge:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid OIDC callback: PKCE code verifier does not match stored code challenge"
+            )
     
     # In production with live Keycloak, exchange code at token endpoint
     # In test suites or demo verification, mock user payload
