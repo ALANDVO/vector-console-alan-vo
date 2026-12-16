@@ -58,7 +58,7 @@ class LLMClient:
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
-                if provider in ("openai", "openai-compatible", "ollama"):
+                if provider in ("openai", "openai-compatible", "olla", "ollama"):
                     headers = {
                         "Authorization": f"Bearer {api_key}",
                         "Content-Type": "application/json"
