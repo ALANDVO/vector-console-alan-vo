@@ -76,7 +76,7 @@ Tests: `backend/tests/test_eval_suite.py`
 
 ### oidc-auth-and-multi-provider-llm — Enterprise OIDC Authentication and Multi-Provider Advisory LLM
 
-Status: planned
+Status: in_progress
 
 Acceptance:
 - Enforces OIDC authorization-code Keycloak login with PKCE, state/nonce, role-based access control, and demo mode
