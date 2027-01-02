@@ -106,23 +106,28 @@ async def oidc_callback(exchange: TokenExchangeRequest, response: Response):
             detail="Invalid OIDC callback: code and state are required"
         )
     
-    # PKCE code verifier validation
-    if exchange.code_verifier:
-        # Compute expected challenge from submitted code_verifier
-        expected_challenge = _compute_pkce_challenge(exchange.code_verifier)
-        
-        # Verify against stored code_challenge from login initiation
-        stored_challenge = pk_code_challenges.pop(exchange.state, None)
-        if stored_challenge is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid OIDC callback: no stored PKCE challenge for this state"
-            )
-        if expected_challenge != stored_challenge:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid OIDC callback: PKCE code verifier does not match stored code challenge"
-            )
+    # PKCE code verifier validation (RFC 7636)
+    if not exchange.code_verifier:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid OIDC callback: code verifier is required for PKCE validation"
+        )
+    
+    # Compute expected challenge from submitted code_verifier
+    expected_challenge = _compute_pkce_challenge(exchange.code_verifier)
+    
+    # Verify against stored code_challenge from login initiation
+    stored_challenge = pk_code_challenges.pop(exchange.state, None)
+    if stored_challenge is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid OIDC callback: no stored PKCE challenge for this state"
+        )
+    if expected_challenge != stored_challenge:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid OIDC callback: PKCE code verifier does not match stored code challenge"
+        )
     
     # In production with live Keycloak, exchange code at token endpoint
     # In test suites or demo verification, mock user payload
