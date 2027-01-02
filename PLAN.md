@@ -81,6 +81,7 @@ Status: in_progress
 Acceptance:
 - Enforces OIDC authorization-code Keycloak login with PKCE, state/nonce, role-based access control, and demo mode
 - Connects advisory LLM explanations to OpenAI, Anthropic, Gemini, and Olla with bounded timeouts and error redaction
+- PKCE code_verifier validation enforced per RFC 7636 in /callback endpoint
 
 ---
 
